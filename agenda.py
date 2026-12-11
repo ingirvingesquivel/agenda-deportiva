@@ -103,6 +103,7 @@ for deporte, liga in FUENTES:
     except Exception as exc:
         print(f"Error con {liga}: {exc}")
         continue
+    print(f"[diagnóstico] {liga}: {len(data.get('events', []))} eventos en el rango {rango}")
     for e in data.get("events", []):
         nombre = e.get("name", "")
         es_champions = liga == "uefa.champions"
@@ -161,8 +162,18 @@ def armar_mensaje():
 
 
 def enviar_telegram(texto):
-    token = os.environ["TELEGRAM_TOKEN"]
-    chat_id = os.environ["TELEGRAM_CHAT_ID"]
+    token = os.environ.get("TELEGRAM_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    print(
+        "[diagnóstico] token: longitud", len(token), "| tiene ':'", ":" in token,
+        "| chat_id: longitud", len(chat_id), "| es número", chat_id.lstrip("-").isdigit(),
+    )
+    if not token or not chat_id:
+        raise SystemExit("Faltan los secretos TELEGRAM_TOKEN y/o TELEGRAM_CHAT_ID (o están vacíos).")
+    if ":" not in token:
+        raise SystemExit("El valor de TELEGRAM_TOKEN no parece un token (debe tener la forma 123456:ABC...).")
+    if not chat_id.lstrip("-").isdigit():
+        raise SystemExit("El valor de TELEGRAM_CHAT_ID debe ser solo un número.")
     bloques, actual = [], ""
     for linea in texto.split("\n"):
         if len(actual) + len(linea) + 1 > 3800:
