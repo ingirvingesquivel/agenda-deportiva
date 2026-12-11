@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 PAIS = "MX"                      # "MX" = canales de México, "US" = canales de EE. UU.
 TZ = ZoneInfo("America/Mexico_City")   # tu zona horaria (ej. "America/Chicago" para Texas)
 DIAS_ADELANTE = 7
-EQUIPOS = ["Guadalajara", "Puebla", "Barcelona", "New England Patriots", "Mexico"]
+EQUIPOS = ["Guadalajara", "Chivas", "Puebla", "Barcelona", "Patriots", "Mexico"]
 
 # (deporte, liga) en la API de ESPN
 FUENTES = [
@@ -96,18 +96,37 @@ def elegir_canal(liga, evento=None):
     return api or fijo or SIN_DATO
 
 
+dias_rango = [hoy + timedelta(days=i) for i in range(DIAS_ADELANTE + 1)]
+
 for deporte, liga in FUENTES:
-    url = f"https://site.api.espn.com/apis/site/v2/sports/{deporte}/{liga}/scoreboard"
-    try:
-        data = requests.get(url, params={"dates": rango, "limit": 300}, timeout=20).json()
-    except Exception as exc:
-        print(f"Error con {liga}: {exc}")
-        continue
-    print(f"[diagnóstico] {liga}: {len(data.get('events', []))} eventos en el rango {rango}")
-    for e in data.get("events", []):
+    # Se consulta día por día porque es más confiable que pedir un rango completo
+    eventos, ids_vistos = [], set()
+    for dia in dias_rango:
+        url = f"https://site.api.espn.com/apis/site/v2/sports/{deporte}/{liga}/scoreboard"
+        try:
+            resp = requests.get(
+                url,
+                params={"dates": f"{dia:%Y%m%d}", "limit": 300},
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=20,
+            )
+            data = resp.json()
+        except Exception as exc:
+            print(f"Error con {liga} {dia}: {exc}")
+            continue
+        for e in data.get("events", []):
+            if e.get("id") not in ids_vistos:
+                ids_vistos.add(e.get("id"))
+                eventos.append(e)
+
+    print(f"[diagnóstico] {liga}: {len(eventos)} eventos entre {hoy} y {fin}")
+    if eventos:
+        print("   ejemplos:", " | ".join(e.get("name", "") for e in eventos[:4]))
+
+    for e in eventos:
         nombre = e.get("name", "")
         es_champions = liga == "uefa.champions"
-        if es_champions or any(t in nombre for t in EQUIPOS):
+        if es_champions or any(t.lower() in nombre.lower() for t in EQUIPOS):
             dt = datetime.fromisoformat(e["date"].replace("Z", "+00:00")).astimezone(TZ)
             if hoy <= dt.date() <= fin:
                 canal = elegir_canal(liga, e)
