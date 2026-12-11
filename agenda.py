@@ -161,8 +161,8 @@ def armar_mensaje():
 
 
 def enviar_telegram(texto):
-    token = os.environ["9299045795:AAENFSSmMrTnU4OxAGcsh52d-mVsEHUvWtE"]
-    chat_id = os.environ["11022286"]
+    token = os.environ["TELEGRAM_TOKEN"]
+    chat_id = os.environ["TELEGRAM_CHAT_ID"]
     bloques, actual = [], ""
     for linea in texto.split("\n"):
         if len(actual) + len(linea) + 1 > 3800:
